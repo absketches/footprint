@@ -4,7 +4,7 @@
   <parent>
     <groupId>io.github.absketches</groupId>
     <artifactId>footprint</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.2</version>
   </parent>
 
   <artifactId>footprint-core</artifactId>
