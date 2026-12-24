@@ -18,8 +18,6 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 
 import java.nio.file.Path;
 import java.util.EnumMap;
@@ -65,13 +63,14 @@ final class Explorer extends BorderPane {
     private final Map<Path, String> colors; // Stable colors for top-level folders
 
     private final TextField query = new TextField(); // Draft search text
-    private final SearchSession search; // Typing delay and search worker for this scan
+    private final SearchSession search; // Typing delay and worker for searches and large folders
+    private FileQuery.Matches matches; // Both sort orders for the active scan-wide search
 
     private final StorageMap map; // Folder tiles and zoom controls
-    private final Button listSwitch; // Toggles map and list
+    private final Button listSwitch; // Switches between the list and the current tab's visual layout
     private final Button filters; // Opens the filter dialog
     private final Map<Mode, Button> tabs = new EnumMap<>(Mode.class); // Navigation buttons by mode
-    private final BorderPane center = new BorderPane(); // Map, list or empty state
+    private final BorderPane center = new BorderPane(); // Folder view or scan-wide search results
 
     private final ScrollPane sidebar; // Scroll to the search field on the Find shortcut
     private final VBox folders = new VBox(10); // Sidebar folder rows
@@ -84,6 +83,7 @@ final class Explorer extends BorderPane {
     private final String rootName; // Display name of the selected root
     private ExplorerState state; // Navigation, query and selection
     private final ChangeListener<Entry> rowSelection = (o, old, item) -> select(item); // User changes only
+    private static final int INLINE_GROUP_LIMIT = 1024; // Sort wider folders off the JavaFX thread
 
     private static Icon tabIcon(Mode mode) {
         return switch (mode) {
@@ -122,7 +122,7 @@ final class Explorer extends BorderPane {
         });
         addEventHandler(KeyEvent.KEY_PRESSED, event -> actions.shortcut(event, state.selected()));
 
-        listSwitch = tool(LIST, "Show as list", () -> render(current().asList(!state.list())));
+        listSwitch = tool(LIST, "Show as list", this::switchLayout);
         listSwitch.setId("list");
         filters = tool(FILTER, "Filter by size, type or modification age", this::editFilter);
         filters.setId("filters");
@@ -151,7 +151,7 @@ final class Explorer extends BorderPane {
 
     private String color(Entry entry) {
         if (state.mode() == Mode.TIME) {
-            return ageColor(Filter.Age.of(entry.modified(), scan.time()));
+            return TimeView.color(Filter.Age.of(entry.modified(), scan.time()));
         }
         var path = entry.path();
         if (path.equals(ROOT)) {
@@ -162,16 +162,6 @@ final class Explorer extends BorderPane {
             return color != null ? color : PALETTE.get(Math.floorMod(path.hashCode(), PALETTE.size()));
         }
         return PALETTE.get(entry.category().ordinal());
-    }
-
-    private static String ageColor(Filter.Age age) {
-        return switch (age) {
-            case MONTH -> MINT;
-            case YEAR -> "#89b9ef";
-            case FIVE_YEARS -> "#efb974";
-            case OLDER -> "#df9992";
-            case UNKNOWN -> "#98a6ac";
-        };
     }
 
     private String name(Entry entry) {
@@ -251,27 +241,41 @@ final class Explorer extends BorderPane {
         return new VBox(nav, grow(center));
     }
 
-    // Keep the search and selection. Only a file-type filter changes the order of the rows.
+    // A folder changes presentation. An active search keeps its worker and both result orders.
     private void switchTab(Mode mode) {
         if (state.mode() == mode) {
+            return;
+        }
+        if (state.query().empty()) {
+            render(current().tab(mode));
             return;
         }
         state = state.tab(mode);
         updateTabs();
         refreshFolderColors.run();
-        if (center.getCenter() == map) {
-            map.display(scan.get(state.scope()), scan.children(state.scope()), mode == Mode.TIME, state.selected());
-        } else if (center.getCenter() == files) {
+        if (center.getCenter() == files) {
             if (state.filter().category() != null) {
-                showFiles(state.rows(search.matches()));
+                showFiles(state.rows(matches));
             } else {
                 files.refresh();
             }
         }
-        if (center.getBottom() != null) {
-            showLegend();
-        }
         showSelection();
+    }
+
+    private void switchLayout() {
+        var next = current().asList(!state.list());
+        if (!next.grouped()) {
+            render(next);
+            return;
+        }
+        // Keep the expanded heading and reuse completed or pending grouping work.
+        var previous = state;
+        state = next;
+        updateNavigation(previous, false);
+        if (center.getCenter() instanceof TimeView view) {
+            showGroup(view);
+        }
     }
 
     private void navigate(Path path) {
@@ -294,8 +298,8 @@ final class Explorer extends BorderPane {
             return;
         }
 
-        // A file opened from Largest items needs a visible row, even on the map.
-        int row = center.getCenter() == files ? state.rowOf(entry, files.getItems()) : -1;
+        // A file opened from Largest items may belong to a nested folder.
+        int row = state.rowOf(entry, files.getItems());
         if (row < 0) {
             openFolder(state.containing(entry));
         } else {
@@ -316,12 +320,13 @@ final class Explorer extends BorderPane {
     }
 
     private void updateNavigation(ExplorerState previous, boolean searching) {
-        if (previous == null) {
+        if (previous == null || state.mode() != previous.mode()) {
             updateTabs();
         }
-        if (previous == null || previous.list() != state.list()) {
+        if (previous == null || previous.list() != state.list() || previous.mode() != state.mode()) {
             listSwitch.setGraphic(icon(state.list() ? GRID : LIST, 17, SOFT));
-            listSwitch.setAccessibleText(state.list() ? "Show map" : "Show list");
+            String visual = state.mode() == Mode.TIME ? "Show tiles" : "Show map";
+            listSwitch.setAccessibleText(state.list() ? visual : "Show list");
             tooltip(listSwitch, listSwitch.getAccessibleText());
         }
         listSwitch.setVisible(!searching && scan.get(state.scope()).visible());
@@ -339,10 +344,18 @@ final class Explorer extends BorderPane {
         state = next;
         var request = state.query();
         search.reset();
+        matches = null;
         updateNavigation(previous, !request.empty());
         updateSidebar(previous);
+        if (previous != null && previous.mode() != state.mode()) {
+            refreshFolderColors.run();
+        }
         center.setTop(null);
         center.setBottom(null);
+        if (center.getCenter() instanceof TimeView view) {
+            view.show(null);
+        }
+        center.setCenter(null);
         if (!files.getItems().isEmpty()) {
             replaceRows(List.of());
         }
@@ -371,7 +384,11 @@ final class Explorer extends BorderPane {
         var folderTitle = label(name(parent), "section");
         actions.attach(folderTitle, parent);
         path.getChildren().addAll(folderTitle, spacer());
-        if (!state.list() && parent.visible()) {
+        if (state.mode() == Mode.TIME && parent.visible()) {
+            var order = label("Modified · Oldest first", "muted");
+            order.setMinWidth(Region.USE_PREF_SIZE);
+            path.getChildren().add(order);
+        } else if (!state.list() && parent.visible()) {
             path.getChildren().addAll(map.otherItems(), tool(MINUS, "Zoom out", () -> map.zoom(.8)), scale,
                     tool(PLUS, "Zoom in", () -> map.zoom(1.25)), tool(RESET, "Reset view", () -> map.zoom(0)));
         }
@@ -390,34 +407,81 @@ final class Explorer extends BorderPane {
             }
             return;
         }
-        showLegend();
+        if (state.mode() == Mode.TIME) {
+            showTime(entries);
+            return;
+        }
+        showSpaceHint();
         if (state.list()) {
             showFiles(entries);
         } else {
             center.setCenter(map);
             BorderPane.setMargin(map, new Insets(0, 19, 0, 19));
-            map.display(parent, entries, state.mode() == Mode.TIME, state.selected());
+            map.display(parent, entries, state.selected());
         }
     }
 
-    private void showLegend() {
+    private void showTime(List<Entry> entries) {
+        if (entries.size() <= INLINE_GROUP_LIMIT) {
+            showGroups(TimeGroup.groupByAge(entries, scan.time()));
+            return;
+        }
+        var progress = label("Grouping by modification date…", "muted");
+        center.setBottom(progress);
+        search.submit(() -> TimeGroup.groupByAge(entries, scan.time()), groups -> {
+            boolean resumeNavigation = getScene().getFocusOwner() == progress;
+            center.setBottom(null);
+            var view = showGroups(groups);
+            if (resumeNavigation) {
+                view.content().requestFocus();
+            }
+        }, () -> {
+            center.setBottom(null);
+            center.setCenter(empty("Couldn’t group these items", "Switch to Space or try a smaller folder."));
+            restoreFocus();
+        });
+    }
+
+    private TimeView showGroups(List<TimeGroup> groups) {
+        var initial = state.selected() == null ? groups.getFirst().age()
+                : Filter.Age.of(state.selected().modified(), scan.time());
+        var view = new TimeView(groups, initial, changed -> {
+            select(null);
+            showGroup(changed);
+        });
+        BorderPane.setMargin(view, new Insets(0, 23, 16, 23));
+        center.setCenter(view);
+        showGroup(view);
+        return view;
+    }
+
+    private void showGroup(TimeView view) {
+        var group = view.expanded();
+        if (group != null && state.list()) {
+            view.show(files);
+            replaceRows(group.items());
+            scrollToSelection();
+            return;
+        }
+        if (!files.getItems().isEmpty()) {
+            replaceRows(List.of());
+        }
+        if (group == null) {
+            view.show(null);
+            return;
+        }
+        var tiles = new TimeTiles(group, scan, actions, this::select, this::enter, this::clear);
+        tiles.selectionChanged(state);
+        view.show(tiles);
+    }
+
+    private void showSpaceHint() {
         var legend = row(7);
         legend.setPadding(new Insets(14, 23, 16, 23));
-        if (state.mode() == Mode.TIME) {
-            legend.getChildren().add(label("Modified", "muted"));
-            for (var age : Filter.Age.values()) {
-                legend.getChildren().addAll(new Circle(4, Color.web(ageColor(age))),
-                        label(age.toString(), "small"));
-            }
-            tooltip(legend, "Colors show time since the last modification. Each folder has its own date. "
-                    + "Files inside it can have more recent dates.");
-        } else {
-            legend.getChildren().addAll(icon(INFO, 15, SOFT),
-                    label("Size on disk", "muted"), spacer(),
-                    label(state.list() ? "Enter to explore a folder" : "Double-click a folder to explore",
-                            "muted"));
-            tooltip(legend, DISK_HELP);
-        }
+        legend.getChildren().addAll(icon(INFO, 15, SOFT),
+                label("Size on disk", "muted"), spacer(),
+                label(state.list() ? "Enter to explore a folder" : "Double-click a folder to explore", "muted"));
+        tooltip(legend, DISK_HELP);
         center.setBottom(legend);
     }
 
@@ -429,16 +493,21 @@ final class Explorer extends BorderPane {
         if (item == null) {
             files.getSelectionModel().clearSelection();
         }
+        if (center.getCenter() instanceof TimeView view && view.content() instanceof TimeTiles tiles) {
+            tiles.selectionChanged(state);
+        }
         showSelection();
     }
 
     private void showSelection() {
         Entry item = state.selected();
-        map.select(item);
+        if (center.getCenter() == map) {
+            map.select(item);
+        }
         if (item == null) {
             details.getChildren().setAll(label("Details", "eyebrow"), label("No selection", "muted"));
         } else {
-            Inspector.display(details, scan, item, name(item), this::color, actions, this::enter,
+            Inspector.display(details, scan, state, name(item), this::color, actions, this::enter,
                     file -> openFolder(state.containing(file)), () -> select(null));
         }
         restoreFocus();
@@ -455,8 +524,12 @@ final class Explorer extends BorderPane {
         if (owner != null && owner.getScene() == scene && owner.isVisible() && !owner.isDisabled()) {
             return;
         }
-        if (center.getCenter() == files) {
+        if (center.getCenter() instanceof TimeView view && view.content() != null) {
+            view.content().requestFocus();
+        } else if (center.getCenter() == files) {
             files.requestFocus();
+        } else if (state.grouped() && center.getBottom() != null) {
+            center.getBottom().requestFocus();
         } else {
             tabs.get(state.mode()).requestFocus();
         }
@@ -464,6 +537,7 @@ final class Explorer extends BorderPane {
 
     private void setupList() {
         files.setId("files");
+        files.setMinHeight(0);
         actions.attach(files);
         files.setFixedCellSize(55);
         files.setOnKeyPressed(e -> {
@@ -475,11 +549,15 @@ final class Explorer extends BorderPane {
                 clear();
             }
         });
-        files.setCellFactory(view -> new FileRow(this::enter, this::color, item -> amount(scan, item)));
+        files.setCellFactory(view -> new FileRow(this::enter, this::color, item -> amount(scan, item), () -> state));
     }
 
     // Programmatic row changes must never be treated as user selection.
     private void replaceRows(List<Entry> rows) {
+        // Short groups should leave the next heading immediately below their last row.
+        files.setMaxHeight(state.grouped() ? rows.size() * files.getFixedCellSize() + 2 : Region.USE_COMPUTED_SIZE);
+        files.setAccessibleText(state.oldestFirst() ? "Items ordered by modification date, oldest first"
+                : "Files and folders ordered by size on disk, largest first");
         var selection = files.getSelectionModel();
         selection.selectedItemProperty().removeListener(rowSelection);
         try {
@@ -504,17 +582,24 @@ final class Explorer extends BorderPane {
     }
 
     private void showFiles(List<Entry> entries) {
-        files.setAccessibleText(state.oldestFirst() ? "Files ordered by modification date, oldest first"
-                : "Files and folders ordered by size on disk, largest first");
         replaceRows(entries);
         BorderPane.setMargin(files, new Insets(0, 23, 12, 23));
         center.setCenter(entries.isEmpty() ? empty("No matches", "Try another name or filter.") : files);
+        scrollToSelection();
+    }
+
+    private void scrollToSelection() {
         // Show the start of a reordered result, even if the selected file moved down.
         int index = state.query().empty() ? files.getSelectionModel().getSelectedIndex() : 0;
         if (index > 0) {
-            // The folder heading and legend change the viewport height after a search.
+            // Group headings can change the viewport. Scrolling the last row to the
+            // top of a short list would hide earlier rows even when they all fit.
             center.applyCss();
             center.layout();
+            var insets = files.getInsets();
+            double height = files.getHeight() - insets.getTop() - insets.getBottom();
+            int visible = (int) (height / files.getFixedCellSize());
+            index = Math.min(index, files.getItems().size() - visible);
         }
         files.scrollTo(Math.max(0, index));
     }
@@ -543,9 +628,9 @@ final class Explorer extends BorderPane {
                 label("Across " + rootName + "   ·   " + request.filter().describe(), "muted"));
         top.setPadding(new Insets(22));
         center.setTop(top);
-        center.setCenter(null);
-        search.find(scan, request, () -> {
-            var entries = state.rows(search.matches());
+        search.submit(() -> request.search(scan), result -> {
+            matches = result;
+            var entries = state.rows(result);
             heading.setText(entries.size() + (entries.size() == 1 ? " match" : " matches"));
             state = state.results(entries);
             showFiles(entries);
@@ -565,7 +650,8 @@ final class Explorer extends BorderPane {
 
     void restoreSearch() {
         var next = current();
-        if (next != state || search.interrupted(state.query())) {
+        // A pending search or wide folder has no rows yet. Resume it after a cancelled scan.
+        if (next != state || center.getCenter() == null) {
             render(next);
         } else {
             restoreFocus();

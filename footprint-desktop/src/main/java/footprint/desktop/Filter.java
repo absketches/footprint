@@ -37,7 +37,7 @@ record Filter(Category category, Minimum minimum, Age age) {
         OLDER("Over 5 years"),
         UNKNOWN("Unknown");
 
-        private final String label; // Age range shown in the legend
+        private final String label; // Shared by Time and the filter dialog
 
         Age(String label) {
             this.label = label;

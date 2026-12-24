@@ -42,14 +42,20 @@ class FileQueryTest {
     }
 
     @Test
-    void timeOrdersExactTimestampsThenSizeAndPutsMissingDatesLast() {
+    void timeGroupsByAgeThenOrdersExactTimestampsWithSizeAsTheTiebreaker() {
         var date = Instant.EPOCH;
+        var old = new Entry(Scan.ROOT, Path.of("old"), false, 1, date.minus(2000, ChronoUnit.DAYS), 512, 0, 0);
         var small = new Entry(Scan.ROOT, Path.of("a"), false, 1, date, 4096, 0, 0);
         var large = new Entry(Scan.ROOT, Path.of("b"), false, 1, date, 8192, 0, 0);
         var later = new Entry(Scan.ROOT, Path.of("c"), false, 1, date.plusSeconds(1), 16384, 0, 0);
+        var future = new Entry(Scan.ROOT, Path.of("future"), false, 1, date.plusSeconds(2), 4096, 0, 0);
         var unknown = new Entry(Scan.ROOT, Path.of("d"), false, 1, null, 32768, 0, 0);
-        assertEquals(List.of(large, small, later, unknown),
-                List.of(unknown, later, small, large).stream().sorted(FileQuery.OLDEST_FIRST).toList());
+        var items = List.of(unknown, later, small, large, future, old);
+        assertEquals(List.of(
+                new TimeGroup(Filter.Age.OLDER, List.of(old)),
+                new TimeGroup(Filter.Age.MONTH, List.of(large, small, later)),
+                new TimeGroup(Filter.Age.UNKNOWN, List.of(future, unknown))),
+                TimeGroup.groupByAge(items, date.plusSeconds(1)));
     }
 
     @Test

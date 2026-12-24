@@ -110,6 +110,31 @@
 .list-cell:empty { -fx-border-color: transparent; }
 .list-cell:filled:hover { -fx-background-color: #19292b; }
 .list-cell:filled:selected { -fx-background-color: #213d38; }
+.age-group {
+    -fx-alignment: center-left; -fx-cursor: hand; -fx-padding: 9 12;
+    -fx-background-color: #19272a; -fx-background-radius: 7;
+    -fx-border-color: #29393c; -fx-border-radius: 7;
+}
+.age-group:hover { -fx-background-color: #233336; }
+.age-group:selected { -fx-background-color: #203135; -fx-border-color: #405253; }
+.age-group:focus-visible { -fx-border-color: #8ae3c4; }
+#time-tiles, #time-tiles > .viewport { -fx-background-color: #10191c; }
+#time-tiles { -fx-border-color: transparent; }
+#time-tiles:focus-visible { -fx-border-color: #639184; }
+.time-tile {
+    -fx-padding: 13 14;
+    -fx-background-color: linear-gradient(to bottom right, derive(-age-color, -81%), derive(-age-color, -73%));
+    -fx-background-radius: 9;
+    -fx-border-color: derive(-age-color, -55%); -fx-border-radius: 9;
+    -fx-cursor: hand;
+}
+.time-tile:hover { -fx-border-color: -age-color; }
+.time-tile:selected {
+    -fx-background-color: linear-gradient(to bottom right, derive(-age-color, -71%), derive(-age-color, -59%));
+    -fx-border-color: #edf9f6; -fx-border-width: 2; -fx-padding: 12 13;
+}
+.tile-name { -fx-font-size: 15px; -fx-font-weight: bold; }
+.tile-date { -fx-text-fill: #d3ddd9; }
 #folder-list .list-cell { -fx-padding: 0; -fx-border-width: 0; -fx-background-color: #141f22; }
 #folder-list .list-cell:filled:selected { -fx-background-color: #213d38; }
 .button.copy {

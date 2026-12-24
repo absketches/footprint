@@ -1,16 +1,18 @@
 package footprint.desktop;
 
-import footprint.core.Scan;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Task;
 import javafx.concurrent.Worker.State;
 import javafx.scene.control.TextField;
 import javafx.util.Duration;
 
-/** One search per explorer. The completed task holds both result orders or the failure to retry. */
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/** Search and folder grouping share one cancellable worker slot per explorer. */
 final class SearchSession {
     private final PauseTransition typing = new PauseTransition(Duration.millis(175)); // Delay between edits
-    private Task<FileQuery.Matches> task; // Only the current task may publish to the view
+    private Task<?> task; // Only the current task may publish to the view
 
     SearchSession(TextField draft, Runnable submit) {
         // An equivalent edit leaves the current results and selection intact.
@@ -23,17 +25,17 @@ final class SearchSession {
         typing.stop();
     }
 
-    void find(Scan scan, FileQuery query, Runnable succeeded, Runnable failed) {
-        var next = new Task<FileQuery.Matches>() {
+    <T> void submit(Supplier<T> operation, Consumer<T> succeeded, Runnable failed) {
+        var next = new Task<T>() {
             @Override
-            protected FileQuery.Matches call() {
-                return query.search(scan);
+            protected T call() {
+                return operation.get();
             }
         };
         task = next;
         next.setOnSucceeded(event -> {
             if (task == next) {
-                succeeded.run();
+                succeeded.accept(next.getValue());
             }
         });
         next.setOnFailed(event -> {
@@ -44,16 +46,8 @@ final class SearchSession {
         Thread.startVirtualThread(next);
     }
 
-    FileQuery.Matches matches() {
-        return task.getValue();
-    }
-
     boolean failed() {
         return task != null && task.getState() == State.FAILED;
-    }
-
-    boolean interrupted(FileQuery applied) {
-        return !applied.empty() && task == null;
     }
 
     // During a scan, keep any results or error already shown in the previous view.

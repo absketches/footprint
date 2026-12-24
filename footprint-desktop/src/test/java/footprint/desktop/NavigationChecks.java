@@ -51,7 +51,51 @@ final class NavigationChecks {
             if (!Color.web("#89b9ef").equals(icon.getStroke())) {
                 throw new AssertionError("Family should be colored by its own date");
             }
+            if (ui.present("storage-map") || ui.present("age-unknown") || ui.present("age-older")
+                    || !ui.lookup("#list").isVisible() || !ui.present("time-tiles")) {
+                throw new AssertionError("Time should open the selected folder's nonempty age group");
+            }
+            var tiles = ui.lookup("#time-tiles").lookupAll(".time-tile");
+            var selected = ui.lookup(".time-tile:selected");
+            if (tiles.size() != 4 || !selected.getAccessibleText().startsWith("Pictures ")
+                    || tiles.stream().anyMatch(tile -> !tile.getLayoutBounds().equals(selected.getLayoutBounds()))) {
+                throw new AssertionError("Time should give every item an equal tile and keep Pictures selected");
+            }
             ui.capture("time");
+            ui.click("list");
+        });
+        ui.step(() -> {
+            checkInView(ui.files(), ui.fileCell(0));
+            checkInView(ui.files(), ui.fileCell(3));
+            ui.capture("time-list");
+            ui.copyShortcut(ui.files(), true);
+            ui.expectCopy("Pictures");
+        });
+        ui.step(() -> {
+            var month = ui.lookup("#age-month");
+            month.requestFocus();
+            month.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, false, false));
+            ui.checkNoSelection();
+            if (ui.files().getItems().size() != 2 || !ui.firstFileName().equals("Documents")) {
+                throw new AssertionError("The year group should start with the oldest folder");
+            }
+            ui.selectFirstWithDown(ui.files());
+            ui.copyShortcut(ui.files(), true);
+            ui.expectCopy("Documents");
+            ui.click("list");
+        });
+        ui.step(() -> {
+            var grid = ui.lookup("#time-tiles");
+            ui.copyShortcut(grid, true);
+            ui.expectCopy("Documents");
+            grid.requestFocus();
+            grid.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.RIGHT, false, false, false, false));
+            ui.copyShortcut(grid, true);
+            ui.expectCopy("Desktop");
+            pressSpace(ui.lookup("#age-year"));
+            if (ui.present("files") || ui.present("time-tiles") || ui.present("copy-name")) {
+                throw new AssertionError("A collapsed group left its selection active");
+            }
         });
         ui.step(() -> {
             pressSpace(ui.typeButton("Video"));
@@ -219,15 +263,15 @@ final class NavigationChecks {
                 throw new AssertionError("View change reselected the root");
             }
             // This file sorts beyond the map's individual tiles.
-            ui.submitSearch("99.txt");
+            ui.submitSearch("999.txt");
         });
         ui.until(() -> ui.hasLabel("1 match"));
         ui.step(() -> ui.click("explore"));
         ui.step(() -> {
             var list = ui.files();
-            if (list == null || list.getItems().size() != 161
+            if (list == null || list.getItems().size() != 1034
                     || !(list.getSelectionModel().getSelectedItem() instanceof Entry file)
-                    || !file.name().equals("99.txt")) {
+                    || !file.name().equals("999.txt")) {
                 throw new AssertionError("Containing folder did not select the file in its sibling list");
             }
             checkInView(list, ui.fileCell(list.getSelectionModel().getSelectedIndex()));
@@ -245,16 +289,16 @@ final class NavigationChecks {
             ui.expectCopy(folder.name());
             list.requestFocus();
             ui.copyShortcut(ui.scene().getFocusOwner(), false);
-            ui.expectCopy(wide.resolve("99.txt").toString());
+            ui.expectCopy(wide.resolve("999.txt").toString());
             ui.click("clear-selection");
             ui.click("list");
         });
         ui.step(() -> {
-            ui.checkLabel("161 files");
+            ui.checkLabel("1,034 files");
             var sidebar = (ListView<?>) ui.lookup("#folder-list");
             if (sidebar.getItems().size() != 10
                     || !((Entry) sidebar.getItems().getLast()).name().equals("Group-9")) {
-                throw new AssertionError("Missing folder after 151 larger files");
+                throw new AssertionError("Missing folder after the larger files");
             }
             sidebar.scrollTo(9);
         });
@@ -265,8 +309,39 @@ final class NavigationChecks {
                 throw new AssertionError("Switching tabs replaced the folder list");
             }
             ui.checkLabel("No selection");
+            // Cancel before background grouping can publish its result on the FX thread.
+            ui.click("rescan");
+            ui.escape();
+        });
+        ui.until(() -> ui.present("time-tiles"));
+        ui.step(() -> {
+            var grid = ui.lookup("#time-tiles");
+            grid.requestFocus();
+            grid.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.END, false, false, false, false));
         });
         ui.step(() -> {
+            var grid = (ScrollPane) ui.lookup("#time-tiles");
+            checkInView(grid, ui.lookup(".time-tile:selected"));
+            if (grid.lookupAll(".time-tile").size() >= 1034) {
+                throw new AssertionError("Offscreen entries should not each have a tile");
+            }
+            grid.setVvalue(0);
+        });
+        ui.step(() -> {
+            var grid = ui.lookup("#time-tiles");
+            if (grid.lookup(".time-tile:selected") != null) {
+                throw new AssertionError("Scrolling away left a recycled tile selected");
+            }
+            grid.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.END, false, false, false, false));
+        });
+        ui.step(() -> {
+            checkInView(ui.lookup("#time-tiles"), ui.lookup(".time-tile:selected"));
+            ui.click("list");
+        });
+        ui.step(() -> {
+            if (ui.files().getSelectionModel().getSelectedIndex() != 1033) {
+                throw new AssertionError("Switching to the list lost the last tile");
+            }
             ui.capture("wide");
             var sidebar = (ListView<?>) ui.lookup("#folder-list");
             var jump = sidebar.lookupAll(".folder").stream()
@@ -289,7 +364,9 @@ final class NavigationChecks {
         });
         ui.step(() -> {
             ui.checkLabel("1 file");
-            ui.click("list");
+            if (!ui.present("age-month")) {
+                throw new AssertionError("Opening a subfolder lost its Time view");
+            }
         });
         ui.step(() -> {
             ui.checkFileList("child.txt");
@@ -309,11 +386,11 @@ final class NavigationChecks {
             ui.escape();
         });
         ui.step(() -> {
-            ui.checkLabel("161 files");
+            ui.checkLabel("1,034 files");
             ui.checkLabel("Folders  ·  10");
             ui.typeButton("Documents").fire();
         });
-        ui.until(() -> ui.hasLabel("161 matches"));
+        ui.until(() -> ui.hasLabel("1034 matches"));
         ui.step(() -> {
             var search = ui.search();
             ui.submitSearch("child.txt");

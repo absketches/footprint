@@ -24,7 +24,6 @@ import static footprint.desktop.Ui.Icon.RIGHT;
 import static footprint.desktop.Ui.amount;
 import static footprint.desktop.Ui.button;
 import static footprint.desktop.Ui.count;
-import static footprint.desktop.Ui.date;
 import static footprint.desktop.Ui.grow;
 import static footprint.desktop.Ui.icon;
 import static footprint.desktop.Ui.label;
@@ -39,8 +38,9 @@ final class Inspector {
     private Inspector() {
     }
 
-    static void display(VBox panel, Scan scan, Entry item, String name, Function<Entry, String> colorFor,
+    static void display(VBox panel, Scan scan, ExplorerState state, String name, Function<Entry, String> colorFor,
             ItemActions actions, Consumer<Entry> enter, Consumer<Entry> containing, Runnable reset) {
+        var item = state.selected();
         panel.setPadding(new Insets(16, 20, 20, 20));
         var clear = tool(CLOSE, "Clear selection", reset);
         clear.setId("clear-selection");
@@ -95,7 +95,7 @@ final class Inspector {
         if (item.folder()) {
             panel.getChildren().add(field("Contains", count(item.files())));
         }
-        panel.getChildren().add(field("Modified", date(item.modified())));
+        panel.getChildren().add(field("Modified", state.mode().modified(item.modified())));
         if (item.folder() && item.files() > 0) {
             var largest = new VBox(3);
             scan.children(relative).stream().limit(3).forEach(child -> {

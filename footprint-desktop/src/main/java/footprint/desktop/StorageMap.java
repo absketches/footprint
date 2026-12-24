@@ -59,7 +59,6 @@ final class StorageMap extends Region {
     private List<Entry> items = List.of(); // Visible children in size order
     private List<Treemap.Tile> tiles = List.of(); // Geometry for drawing and hit testing
     private Entry selected; // Item shown in Details
-    private boolean time; // Color by modification age
 
     private boolean dragged; // Suppress clicks after panning
     private double zoom = 1; // Scale relative to the fitted layout
@@ -162,11 +161,10 @@ final class StorageMap extends Region {
         outline();
     }
 
-    void display(Entry folder, List<Entry> items, boolean time, Entry selected) {
+    void display(Entry folder, List<Entry> items, Entry selected) {
         boolean changed = this.folder != folder;
         this.folder = folder;
         this.items = items;
-        this.time = time;
         this.selected = selected;
         if (changed) {
             zoom = 1;
@@ -369,9 +367,6 @@ final class StorageMap extends Region {
         g.setFont(Font.font("System", FontWeight.NORMAL, large ? 15 : medium ? 13 : 11));
         if (y + 16 <= h) {
             text(g, tileSize(tile), pad, y, w - 2 * pad);
-        }
-        if (time && e != null && w >= 105 && y + 36 <= h) {
-            text(g, date(e.modified()), pad, y + 20, w - 2 * pad);
         }
     }
 

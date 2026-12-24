@@ -83,8 +83,10 @@ public final class Preview extends Application {
         // Use files large enough to have a separate allocation on NTFS.
         Files.write(fixture.resolve("A.txt"), new byte[128 * 1024]);
         var wide = Files.createDirectory(workspace.resolve("Wide"));
-        for (int i = 0; i < 151; i++) {
-            Files.write(wide.resolve(i + ".txt"), new byte[64 * 1024]);
+        // The extra folders push Time past the background grouping threshold.
+        var data = new byte[64 * 1024];
+        for (int i = 0; i < 1024; i++) {
+            Files.write(wide.resolve(i + ".txt"), data);
         }
         for (int i = 1; i <= 10; i++) {
             var folder = Files.createDirectory(wide.resolve("Group-" + i));

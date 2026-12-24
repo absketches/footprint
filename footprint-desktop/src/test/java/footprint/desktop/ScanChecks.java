@@ -202,7 +202,7 @@ final class ScanChecks {
             ui.checkFileList(file.getFileName().toString());
             var entry = (Entry) ui.files().getItems().getFirst();
             var row = ui.fileCell(0);
-            checkReadableLabel(row, Ui.date(entry.modified()));
+            checkReadableLabel(row, Ui.stamp(entry.modified()));
             checkReadableLabel(row, Ui.size(entry.allocatedBytes()));
             ui.submitSearch("RÉSUMÉ ΚΟΣΜΟΣ");
         });

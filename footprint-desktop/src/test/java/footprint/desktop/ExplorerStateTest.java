@@ -9,6 +9,7 @@ import java.nio.file.Path;
 
 import static footprint.desktop.ExplorerState.Mode.TIME;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,6 +44,8 @@ class ExplorerStateTest {
         var file = view.query().search(SCAN).bySize().getFirst();
         var containing = view.containing(file);
         assertTrue(containing.query().empty());
+        assertTrue(containing.list());
+        assertFalse(view.tab(TIME).containing(file).list());
         var siblings = SCAN.children(containing.scope());
         assertSame(file, siblings.get(containing.selectedRow(siblings)));
         assertEquals(Scan.ROOT, containing.folder(Path.of("gone")).refreshed(SCAN, "").scope());
