@@ -32,7 +32,6 @@ jobs:
           - runner: windows-11-arm
             target: windows-arm64
             arch: aarch64
-            fx: true
           - runner: ubuntu-24.04
             target: linux-x64
             arch: x64
@@ -61,32 +60,27 @@ jobs:
           git bundle unbundle release.bundle
           git checkout --detach "$RELEASE_COMMIT"
           test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: ${{ matrix.fx && 'liberica' || 'temurin' }}
-          java-package: ${{ matrix.fx && 'jdk+fx' || 'jdk' }}
+          distribution: liberica
+          java-package: jdk+fx
           java-version: '25'
           architecture: ${{ matrix.arch }}
+          cache-jdk: true
+          problem-matcher: true
       - name: Install GTK and virtual display
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-3-0t64 xvfb xauth fonts-dejavu-core libxtst6 libgl1 libxxf86vm1
-      - name: Verify native JavaFX
-        if: matrix.fx
-        shell: pwsh
-        run: |
-          if (-not (java --list-modules | Select-String '^javafx\.controls(@|$)')) {
-            throw 'Windows ARM64 needs the Full JDK with native JavaFX'
-          }
       - name: Verify modules on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\mvnw.cmd -B -ntp verify
+        run: .\mvnw.cmd -B -ntp -Pjdk-fx verify
       - name: Verify modules on macOS and Linux
         if: runner.os != 'Windows'
         shell: bash
-        run: ./mvnw -B -ntp -Dfootprint.largeFixture=${{ matrix.target == 'linux-x64' }} verify
+        run: ./mvnw -B -ntp -Pjdk-fx -Dfootprint.largeFixture=${{ matrix.target == 'linux-x64' }} verify
       - name: Check navigation and launch the bundled app
         shell: bash
         run: |

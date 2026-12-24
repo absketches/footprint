@@ -34,8 +34,8 @@
       <p>The first desktop release is in development. Downloads will appear here and on <a href="https://github.com/absketches/footprint/releases">GitHub Releases</a>.</p>
       <details>
         <summary>Can I try Footprint before the first release?</summary>
-        <p>Download the <a href="https://github.com/absketches/footprint">source code</a> and install JDK 25 for your processor. Windows ARM64 requires the Full edition of Liberica JDK 25 with JavaFX.</p>
-        <p>In the project folder run <code>./mvnw verify</code> on macOS or Linux, or <code>.\mvnw.cmd verify</code> on Windows. Run <code>java scripts/PackageApp.java</code> and open the app at the path it prints.</p>
+        <p>Download the <a href="https://github.com/absketches/footprint">source code</a> and install <a href="https://bell-sw.com/pages/downloads/">Liberica JDK 25</a> for your processor. Choose the Full edition, which includes JavaFX.</p>
+        <p>In the project folder run <code>./mvnw -Pjdk-fx verify</code> on macOS or Linux, or <code>.\mvnw.cmd -Pjdk-fx verify</code> on Windows. Run <code>java scripts/PackageApp.java</code> and open the app at the path it prints.</p>
       </details>
       <div class="platforms">
         <section id="macos">

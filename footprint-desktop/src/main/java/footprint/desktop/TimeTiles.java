@@ -78,7 +78,13 @@ final class TimeTiles extends ScrollPane {
         };
         grid.setMinWidth(0);
         setContent(grid);
-        viewportBoundsProperty().addListener(o -> grid.requestLayout());
+        // ScrollPane publishes fresh bounds on every layout, even when the size is unchanged.
+        viewportBoundsProperty().addListener((o, previous, current) -> {
+            if (previous.getWidth() != current.getWidth() || previous.getHeight() != current.getHeight()) {
+                grid.requestLayout();
+            }
+        });
+        vvalueProperty().addListener(o -> grid.requestLayout());
         addEventFilter(KeyEvent.KEY_PRESSED, event -> navigate(event, back));
         setOnContextMenuRequested(event -> {
             if (event.isKeyboardTrigger() && selected >= 0) {

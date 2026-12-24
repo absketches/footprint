@@ -55,7 +55,13 @@ final class NavigationChecks {
                     || !ui.lookup("#list").isVisible() || !ui.present("time-tiles")) {
                 throw new AssertionError("Time should open the selected folder's nonempty age group");
             }
-            var tiles = ui.lookup("#time-tiles").lookupAll(".time-tile");
+            var grid = (ScrollPane) ui.lookup("#time-tiles");
+            grid.requestLayout();
+            grid.layout();
+            if (grid.isNeedsLayout()) {
+                throw new AssertionError("An unchanged Time grid scheduled another layout");
+            }
+            var tiles = grid.lookupAll(".time-tile");
             var selected = ui.lookup(".time-tile:selected");
             if (tiles.size() != 4 || !selected.getAccessibleText().startsWith("Pictures ")
                     || tiles.stream().anyMatch(tile -> !tile.getLayoutBounds().equals(selected.getLayoutBounds()))) {
