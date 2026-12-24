@@ -1,12 +1,19 @@
 package footprint.core;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +26,7 @@ import java.util.Random;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -242,6 +250,57 @@ class ScanTest {
     }
 
     @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void longFolderCanBeSelectedDirectlyAndRevealedFromItsParent() throws IOException {
+        var parent = fixture();
+        // Only the child needs the JDK's extended path prefix.
+        var folder = Files.createDirectory(parent.resolve("d".repeat(250)));
+        Files.write(folder.resolve("file.txt"), new byte[8192]);
+
+        var scan = read(parent);
+        assertEquals(folder, MetadataScanner.location(scan, scan.get(folder.getFileName())));
+        assertEquals(1, read(folder).total().files());
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    @EnabledIfEnvironmentVariable(named = "GITHUB_ACTIONS", matches = "true")
+    void scansAndRevealsNestedFilesOnSubstDrive() throws Throwable {
+        var root = fixture();
+        var relative = Path.of("nested", "file.txt");
+        Files.createDirectory(root.resolve(relative.getParent()));
+        Files.write(root.resolve(relative), new byte[8192]);
+
+        var drives = List.of(File.listRoots());
+        char letter = 'Z';
+        while (letter >= 'D' && drives.contains(new File(letter + ":\\"))) {
+            letter--;
+        }
+        assertTrue(letter >= 'D', "No free drive letter");
+        String drive = letter + ":";
+        String target = root.getParent().toString();
+        try (var arena = Arena.ofConfined()) {
+            var define = Linker.nativeLinker().downcallHandle(
+                    SymbolLookup.libraryLookup("kernel32", arena).find("DefineDosDeviceW").orElseThrow(),
+                    FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS));
+            var device = arena.allocateFrom(drive, StandardCharsets.UTF_16LE);
+            var directory = arena.allocateFrom(target, StandardCharsets.UTF_16LE);
+            assertEquals(0, new ProcessBuilder("subst.exe", drive, target).inheritIO().start().waitFor());
+            try {
+                var mapped = Path.of(drive + "\\").resolve(root.getFileName());
+                assertTrue(Files.isSameFile(root, mapped));
+                var scan = read(mapped);
+                assertEquals(0, scan.missed());
+                assertEquals(1, scan.total().files());
+                assertEquals(mapped.resolve(relative), MetadataScanner.location(scan, scan.get(relative)));
+            } finally {
+                // DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE removes only this mapping.
+                assertTrue((int) define.invokeExact(0x2 | 0x4, device, directory) != 0, "Cannot remove " + drive);
+            }
+        }
+    }
+
+    @Test
     void rechecksLocationBeforeReveal() throws IOException {
         var root = fixture();
         var file = Files.createFile(root.resolve("sample file.txt"));
@@ -372,7 +431,7 @@ class ScanTest {
         }
         var limited = new MetadataScanner(5000, 128).scan(root, p -> {
         });
-        assertEquals(Map.of("Depth limit reached", 8L), limited.gapCounts());
+        assertEquals(Map.of("Depth limit reached", 8L), limited.gapCounts(), () -> limited.gaps().toString());
 
         var scan = read(root);
         assertEquals(0, scan.missed());

@@ -50,7 +50,9 @@
           </plugin>
           <plugin>
             <artifactId>maven-surefire-plugin</artifactId>
-            <configuration><argLine>--add-modules javafx.controls</argLine></configuration>
+            <configuration>
+              <argLine>--add-modules javafx.controls</argLine>
+            </configuration>
           </plugin>
         </plugins>
       </build>

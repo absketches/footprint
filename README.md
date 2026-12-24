@@ -25,7 +25,7 @@ Choose **Explore demo** to try Footprint with sample files, or choose a local fo
 1. **Start with Space.** Larger tiles use more disk space. Double-click a folder to explore it instantly, or switch to the list to see even the smallest items.
 2. **Narrow the results.** Select **Archives** and set the size filter to **At least 100 MB** to find large ZIP files. Search names and paths with **⌘F** on Mac or **Ctrl+F** on Windows and Linux. Searches and filters cover the entire scan.
 3. **Check the dates.** With a file type selected, **Space** puts the largest files first and **Time** puts the oldest first. Dates show when an item was modified. A folder has its own date, independent of the files inside it.
-4. **Check the location.** Right-click a result and choose **Show in Finder**, **Show in Explorer** or **Show in folder**. You can also [copy the full path or just the name](assets/item-actions.png).
+4. **Check the location.** Right-click a result and choose **Show in folder** on Windows or Linux to open its containing folder. On macOS, **Show in Finder** selects the item. You can also [copy the full path or just the name](assets/item-actions.png).
 5. **Decide what to keep.** Move or delete files in your file manager. Choose **Rescan** to refresh the original folder. Footprint keeps your search and filters and clears the previous selection.
 
 ## What the numbers mean

@@ -83,10 +83,17 @@ public final class MetadataScanner {
                     throw new IOException("Choose a folder inside a local drive.");
                 }
                 var store = Files.getFileStore(root);
-                if (!supported(store) || !store.equals(Files.getFileStore(root.getParent()))) {
+                if (!supported(store)) {
                     throw new IOException("Choose a folder inside a supported local volume.");
                 }
-                return new ScanRoot(root, store, windows != null ? windows : Allocation.open(root, store));
+                if (windows != null) {
+                    windows.selectVolume(root, store);
+                    return new ScanRoot(root, store, windows);
+                }
+                if (!store.equals(Files.getFileStore(root.getParent()))) {
+                    throw new IOException("Choose a folder inside a local volume.");
+                }
+                return new ScanRoot(root, store, Allocation.open(root, store));
             } catch (IOException | RuntimeException | Error failure) {
                 if (windows != null) {
                     windows.close();

@@ -81,8 +81,9 @@ final class ScanChecks {
         Path added = fixture.resolve("B photo_山 2.jpg");
         ui.step(() -> {
             ui.checkLabel("Size on disk");
-            if (!ui.present("reveal")) {
-                throw new AssertionError("Missing file manager action");
+            String action = System.getProperty("os.name").startsWith("Mac") ? "Show in Finder" : "Show in folder";
+            if (!(ui.lookup("#reveal") instanceof Button reveal) || !action.equals(reveal.getText())) {
+                throw new AssertionError("Expected file manager action " + action);
             }
             ui.click("copy-name");
             ui.expectCopy("A.txt");

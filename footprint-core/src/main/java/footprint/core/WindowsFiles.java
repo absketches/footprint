@@ -9,6 +9,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileStore;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +26,8 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 final class WindowsFiles implements Allocation.Reader {
     private final Arena arena = Arena.ofConfined(); // Owns the native buffers for this reader
     private final MemorySegment name = arena.allocate(32_768L * Character.BYTES, Character.BYTES); // UTF-16 path
+    private final MemorySegment volume = arena.allocate(name.byteSize(), Character.BYTES); // Mount point in UTF-16
+    private String rootMount; // Uniformly prefixed mount, when Windows can resolve it
     private final MemorySegment findData = arena.allocate(592, 4); // WIN32_FIND_DATAW
     private final MemorySegment basic = arena.allocate(40, 8); // FILE_BASIC_INFO
     private final MemorySegment standard = arena.allocate(24, 8); // FILE_STANDARD_INFO
@@ -76,6 +79,8 @@ final class WindowsFiles implements Allocation.Reader {
     private static final class Kernel {
         static final SymbolLookup LIB = SymbolLookup.libraryLookup("kernel32", Arena.global()); // Win32 entry points
         static final MethodHandle DRIVE = function("GetDriveTypeW", JAVA_INT, ADDRESS); // Check for local storage
+        static final MethodHandle VOLUME_PATH = function("GetVolumePathNameW", JAVA_INT,
+                ADDRESS, ADDRESS, JAVA_INT); // Mount point containing an entry
         static final MethodHandle FIND = function("FindFirstFileW", ADDRESS, ADDRESS, ADDRESS); // One directory entry
         static final MethodHandle FIND_CLOSE = function("FindClose", JAVA_INT, ADDRESS); // Release a search handle
         static final MethodHandle OPEN = function("CreateFileW", ADDRESS, ADDRESS, JAVA_INT, JAVA_INT,
@@ -129,6 +134,37 @@ final class WindowsFiles implements Allocation.Reader {
     private MemorySegment widePath(Path path) {
         name.setString(0, "\\\\?\\" + path, StandardCharsets.UTF_16LE);
         return name;
+    }
+
+    // Windows preserves the long-path prefix in the returned mount point.
+    // Use the same prefix at every depth, including for the selected folder.
+    private String mountPoint(Path path) throws IOException {
+        int capacity = (int) (volume.byteSize() / Character.BYTES);
+        try {
+            if ((int) Kernel.VOLUME_PATH.invokeExact(widePath(path), volume, capacity) == 0) {
+                return null;
+            }
+            return volume.getString(0, StandardCharsets.UTF_16LE);
+        } catch (Throwable ex) {
+            throw nativeFailure(ex);
+        }
+    }
+
+    void selectVolume(Path root, FileStore store) throws IOException {
+        rootMount = mountPoint(root);
+        if (!sameMount(store, root.getParent())) {
+            throw new IOException("Choose a folder inside a local volume.");
+        }
+    }
+
+    @Override
+    public boolean sameMount(FileStore store, Path path) throws IOException {
+        // OpenJDK retries failed SUBST lookups using the physical path of the handle.
+        // Only compare native mount names when the JDK's path spellings differ.
+        if (Allocation.Reader.super.sameMount(store, path)) {
+            return true;
+        }
+        return rootMount != null && rootMount.equalsIgnoreCase(mountPoint(path));
     }
 
     static int checkedFlags(MemorySegment entry) throws IOException {

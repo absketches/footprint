@@ -23,6 +23,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.util.Duration;
 
+import java.awt.Desktop;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -59,11 +60,8 @@ final class ItemActions {
         }
     }
 
-    private static final String REVEAL_LABEL = switch (System.getProperty("os.name")) {
-        case String os when os.startsWith("Mac") -> "Show in Finder";
-        case String os when os.startsWith("Windows") -> "Show in Explorer";
-        default -> "Show in folder";
-    };
+    private static final String OS = System.getProperty("os.name"); // Host file manager
+    private static final String REVEAL_LABEL = OS.startsWith("Mac") ? "Show in Finder" : "Show in folder";
 
     private final FootprintApp app; // Clipboard and status messages
     private final Scan scan; // Resolves entries against the selected root
@@ -226,41 +224,44 @@ final class ItemActions {
         }
         revealing = null;
         if (!Boolean.TRUE.equals(task.getValue())) {
-            app.message("Location unavailable", "The path may have changed, or your file manager is unavailable.");
+            app.message("Location unavailable", "The item may have moved, or your file manager is unavailable. "
+                    + "Use Copy path to check the location.");
         }
     }
 
     private static boolean showInFileManager(Path target) throws IOException, InterruptedException {
-        String os = System.getProperty("os.name");
         ProcessBuilder command;
-        if (os.startsWith("Mac")) {
+        if (OS.startsWith("Mac")) {
             command = new ProcessBuilder("/usr/bin/open", "-R", target.toString());
-        } else if (os.startsWith("Windows")) {
-            var windows = System.getenv("SystemRoot");
-            if (windows == null || !Path.of(windows).isAbsolute()) {
+        } else {
+            Path folder = containingFolder(target);
+            if (Thread.currentThread().isInterrupted()) {
                 return false;
             }
-            command = new ProcessBuilder(Path.of(windows, "explorer.exe").toString(), "/select,",
-                    target.toString());
-        } else if (os.startsWith("Linux")) {
-            // Open the directory only. Never pass a file to a default content handler.
-            Path folder = target.getParent();
-            if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) {
+            if (OS.startsWith("Windows")) {
+                Desktop.getDesktop().open(folder.toFile());
+                return true;
+            }
+            if (!OS.startsWith("Linux")) {
                 return false;
             }
             command = new ProcessBuilder("/usr/bin/xdg-open", folder.toString());
-        } else {
-            return false;
         }
         var process = command.redirectError(ProcessBuilder.Redirect.DISCARD)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        // Explorer may hand off immediately. xdg-open can stay alive with the file manager.
-        if (os.startsWith("Windows")) {
-            return true;
-        }
+        // xdg-open can stay alive with the file manager.
         if (process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
             return process.exitValue() == 0;
         }
-        return os.startsWith("Linux");
+        return OS.startsWith("Linux");
+    }
+
+    // Both launchers can open files in their associated apps. Only pass a directory.
+    static Path containingFolder(Path target) throws IOException {
+        Path folder = target.getParent();
+        if (folder == null || !Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Containing folder unavailable.");
+        }
+        return folder;
     }
 }

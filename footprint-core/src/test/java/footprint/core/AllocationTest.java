@@ -150,14 +150,12 @@ class AllocationTest {
         try (var channel = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
                 StandardOpenOption.SPARSE)) {
             channel.write(ByteBuffer.wrap(new byte[] {1}), length - 1);
+            // NTFS can defer sparse allocation until buffered writes reach disk.
+            channel.force(true);
         }
         var scanner = new MetadataScanner();
-        var before = scanner.scan(root, p -> {
-        });
-        assertEquals(0, before.total().unmeasured());
-        assertEquals(length, Files.size(file));
-        assertTrue(before.total().allocatedBytes() > 0 && before.total().allocatedBytes() < 1_000_000);
-        assertEquals(allocatedBytes(file), before.total().allocatedBytes());
+        long before = checkedAllocation(scanner, file, length);
+        assertTrue(before > 0 && before < 1_000_000, "Initial sparse allocation was " + before + " bytes");
         var modified = Files.getLastModifiedTime(file);
         byte[] data = new byte[1024 * 1024];
         new java.util.Random(1).nextBytes(data);
@@ -166,13 +164,11 @@ class AllocationTest {
             while (buffer.hasRemaining()) {
                 channel.write(buffer);
             }
+            channel.force(true);
         }
         Files.setLastModifiedTime(file, modified);
-        var after = scanner.scan(root, p -> {
-        });
-        assertEquals(length, Files.size(file));
-        assertTrue(after.total().allocatedBytes() > before.total().allocatedBytes());
-        assertEquals(allocatedBytes(file), after.total().allocatedBytes());
+        long after = checkedAllocation(scanner, file, length);
+        assertTrue(after > before, "Expected allocation to grow from " + before + " bytes, got " + after);
         try (var source = MetadataScanner.ScanRoot.open(root, ScanBudget.DEFAULT)) {
             var reader = source.reader();
             assertEquals(Allocation.UNKNOWN, reader.read(root.resolve("gone")));
@@ -181,6 +177,16 @@ class AllocationTest {
                 assertNotEquals(Allocation.Status.MEASURED, reader.read(link).status());
             }
         }
+    }
+
+    private static long checkedAllocation(MetadataScanner scanner, Path file, long length) throws Throwable {
+        var scan = scanner.scan(file.getParent(), p -> {
+        });
+        assertEquals(0, scan.total().unmeasured());
+        assertEquals(length, Files.size(file));
+        long bytes = allocatedBytes(file);
+        assertEquals(bytes, scan.total().allocatedBytes());
+        return bytes;
     }
 
     private static long allocatedBytes(Path file) throws Throwable {
