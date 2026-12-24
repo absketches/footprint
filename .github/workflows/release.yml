@@ -1,0 +1,198 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (e.g. 1.2.3, without v)
+        type: string
+        required: true
+      dry_run:
+        description: Build and verify all packages without publishing
+        type: boolean
+        default: false
+
+concurrency:
+  group: footprint-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  # Apply the same check to all release pages before packaging and again before publishing.
+  RELEASE_CHECK: |
+    def parts: split(".") | map(tonumber);
+    add |
+    if any(.[]; .tag_name == ("v" + env.VERSION)) then
+      error("A release already exists for v" + env.VERSION)
+    end |
+    [.[] | select(.draft == false and .prerelease == false) | .tag_name
+      | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("v") | parts] | max as $latest |
+    (env.VERSION | parts) > $latest or error("Choose a newer release version")
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.candidate.outputs.version }}
+      commit: ${{ steps.candidate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check the release branch and version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != branch ]]; then
+            echo "::error::Select a branch to release."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[1-9][0-9]{0,2}(\.(0|[1-9][0-9]?)){2}$ ]] || (( ${VERSION%%.*} > 255 )); then
+            echo "::error::Enter a version such as 1.2.3 without leading zeros. Maximum is 255.99.99."
+            exit 1
+          fi
+          current=$(./mvnw -q -N org.apache.maven.plugins:maven-help-plugin:3.5.1:evaluate \
+            -Dexpression=project.version -DforceStdout)
+          if ! printf '%s\n' "${current%-SNAPSHOT}" "$VERSION" | sort -VC; then
+            echo "::error::Version $VERSION would downgrade the branch from $current."
+            exit 1
+          fi
+      - name: Check published versions and tags before packaging
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -se "$RELEASE_CHECK"
+          gh auth setup-git
+          tag=$(git ls-remote --tags --refs origin "refs/tags/v$VERSION")
+          if [[ -n "$tag" ]]; then
+            echo "::error::Tag v$VERSION already exists. Choose an unused version."
+            exit 1
+          fi
+      - name: Prepare the release commit locally
+        id: candidate
+        shell: bash
+        run: |
+          ./mvnw -B -ntp org.codehaus.mojo:versions-maven-plugin:2.21.0:set \
+            -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          for pom in pom.xml footprint-core/pom.xml footprint-desktop/pom.xml; do
+            if ! grep -Fq "<version>$VERSION</version>" "$pom"; then
+              echo "::error::Missing release version $VERSION in $pom"
+              exit 1
+            fi
+            git add "$pom"
+          done
+          # A branch that already contains this version can be built and tagged as-is.
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Release Footprint $VERSION"
+            git bundle create release.bundle HEAD "^$GITHUB_SHA"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.candidate.outputs.commit != github.sha
+        with:
+          name: release-commit
+          path: release.bundle
+          if-no-files-found: error
+
+  packages:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      release_commit: ${{ needs.prepare.outputs.commit }}
+
+  release:
+    needs: [prepare, packages]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: packages
+      - name: Check out the commit tested by the native runners
+        if: env.RELEASE_COMMIT != github.sha
+        run: |
+          git bundle unbundle packages/release-commit/release.bundle
+          git checkout --detach "$RELEASE_COMMIT"
+          test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+      - name: Verify every package against its native runner's checksum
+        working-directory: packages
+        shell: bash
+        run: |
+          mkdir release
+          for suffix in {macos,linux}-{arm64,x64}.tar.gz windows-{arm64,x64}.zip; do
+            target="footprint-${suffix%%.*}"
+            file="footprint-$VERSION-$suffix"
+            if [[ ! -s "$target/$file" ]]; then
+              echo "::error::Missing or empty package $file"
+              exit 1
+            fi
+            mv "$target/$file" release/
+            checksum=$(cd release && sha256sum "$file")
+            # The Windows runners write CRLF line endings.
+            if ! tr -d '\r' < "$target/SHA256SUMS.txt" | grep -Fxq "$checksum"; then
+              echo "::error::Checksum mismatch for $file"
+              exit 1
+            fi
+            echo "$checksum" >> release/SHA256SUMS.txt
+          done
+      # A retry may be running after a newer release was published.
+      - name: Recheck the version before publication
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -se "$RELEASE_CHECK"
+      - name: Push the tested commit and tag, then publish the release
+        if: ${{ !inputs.dry_run }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          gh auth setup-git
+          tagged_commit=$(git ls-remote --tags --refs origin "refs/tags/$tag" | cut -f1)
+          if [[ -z "$tagged_commit" ]]; then
+            remote_head=$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)
+            if [[ "$remote_head" != "$GITHUB_SHA" && "$remote_head" != "$RELEASE_COMMIT" ]]; then
+              echo "::error::The release branch moved. Start a new run from its current head."
+              exit 1
+            fi
+            git push --atomic origin "$RELEASE_COMMIT:$GITHUB_REF" "$RELEASE_COMMIT:refs/tags/$tag"
+          elif [[ "$tagged_commit" != "$RELEASE_COMMIT" ]]; then
+            echo "::error::Tag $tag points to a different commit."
+            exit 1
+          else
+            echo "Resuming publication of the tested tag $tag without updating the branch."
+          fi
+          cd packages/release
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Footprint $VERSION" --generate-notes footprint-* SHA256SUMS.txt
+
+  website:
+    needs: [prepare, release]
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      release_commit: ${{ needs.prepare.outputs.commit }}
+      release_tag: v${{ needs.prepare.outputs.version }}

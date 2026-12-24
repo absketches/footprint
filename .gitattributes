@@ -1,0 +1,6 @@
+mvnw text eol=lf
+mvnw.cmd text eol=crlf
+*.sh text eol=lf
+*.css text eol=lf
+packaging/openjfx-*/* text eol=lf
+footprint-desktop/src/main/resources/footprint/desktop/unicode/*.txt text eol=lf

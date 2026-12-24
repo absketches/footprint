@@ -1,0 +1,40 @@
+      <p>Footprint {{tag}} includes its own Java runtime. Choose your operating system and processor.</p>
+      <div class="platforms">
+        <section id="macos">
+          <h3>macOS</h3>
+          <div class="package">
+            Apple silicon
+            <a href="{{archive}}-macos-arm64.tar.gz" aria-label="Download macOS Apple silicon TAR.GZ">TAR.GZ</a>
+          </div>
+          <div class="package">
+            Intel
+            <a href="{{archive}}-macos-x64.tar.gz" aria-label="Download macOS Intel TAR.GZ">TAR.GZ</a>
+          </div>
+        </section>
+        <section id="windows">
+          <h3>Windows</h3>
+          <div class="package">
+            x64
+            <a href="{{archive}}-windows-x64.zip" aria-label="Download Windows x64 ZIP">ZIP</a>
+          </div>
+          <div class="package">
+            ARM64
+            <a href="{{archive}}-windows-arm64.zip" aria-label="Download Windows ARM64 ZIP">ZIP</a>
+          </div>
+        </section>
+        <section id="linux">
+          <h3>Linux</h3>
+          <div class="package">
+            x64
+            <a href="{{archive}}-linux-x64.tar.gz" aria-label="Download Linux x64 TAR.GZ">TAR.GZ</a>
+          </div>
+          <div class="package">
+            ARM64
+            <a href="{{archive}}-linux-arm64.tar.gz" aria-label="Download Linux ARM64 TAR.GZ">TAR.GZ</a>
+          </div>
+        </section>
+      </div>
+      <p class="release-links">
+        <a href="{{files}}/SHA256SUMS.txt">SHA-256 checksums</a>
+        <a href="https://github.com/absketches/footprint/releases/tag/{{tag}}">Release notes ↗</a>
+      </p>

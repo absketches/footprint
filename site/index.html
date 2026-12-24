@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070c17">
+  <meta name="description" content="Find large files and old downloads by size, type and modification date. Footprint is a free, read-only disk space analyzer for macOS, Windows and Linux.">
+  <title>Disk space analyzer | Footprint</title>
+  <link rel="icon" href="../footprint-desktop/src/main/packaging/Footprint.png">
+  <link rel="stylesheet" href="footprint.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="container">
+      <a class="brand" href="index.html"><img src="../footprint-desktop/src/main/packaging/Footprint.png" width="36" height="36" alt="">Footprint</a>
+      <nav aria-label="Main">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="documentation.html">Docs</a>
+        <a href="install.html">Download</a>
+        <a href="https://github.com/absketches/footprint">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <nav aria-label="Downloads by platform" class="systems">
+        <a href="install.html#macos" aria-label="Get Footprint for macOS" title="macOS"><img src="icons/macos.svg" alt=""></a>
+        <a href="install.html#windows" aria-label="Get Footprint for Windows" title="Windows"><img src="icons/windows.svg" alt=""></a>
+        <a href="install.html#linux" aria-label="Get Footprint for Linux" title="Linux"><img src="icons/linux.svg" alt=""></a>
+      </nav>
+    </div>
+  </header>
+  <main class="container" id="content">
+    <section class="hero" id="preview">
+      <div>
+        <h1>What’s filling your disk?</h1>
+        <p class="lead">Find large files and old downloads in one scan. Footprint is open source, works offline and leaves your files untouched.</p>
+        <div class="actions">
+          <a class="button" href="#downloads">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+            </svg>
+            <!-- action -->Get Footprint<!-- /action -->
+          </a>
+          <p>macOS, Windows and Linux</p>
+        </div>
+      </div>
+      <figure>
+        <video width="1340" height="830" controls playsinline preload="metadata"
+               src="../assets/explore.mp4" poster="../assets/space.png"
+               aria-label="15-second demo. Open Pictures, select Iceland, switch to Time to see Film scans, then filter the whole scan by Video.">
+          <a href="../assets/explore.mp4">Watch the 15-second demo</a>
+        </video>
+        <figcaption>
+          <div>
+            <code>Pictures</code> uses <strong>32.4 GB</strong> of the <strong>88.8 GB</strong> in this sample folder.
+            <br>Choose <strong>Explore demo</strong> in Footprint to try the map and list.
+          </div>
+          <a href="../assets/space.png">Full screenshot <span aria-hidden="true">↗</span></a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="overview">
+      <h2>You decide what to delete</h2>
+      <div>
+        <p>Scan your Downloads folder, choose <strong>Archives</strong> and set the minimum size to 100 MB. Switch to <strong>Time</strong> to see the oldest matches first, even those buried in subfolders.</p>
+        <p>Footprint is read-only. There’s no automatic cleanup. <a href="documentation.html#files">Open a file’s location</a> in your file manager to review it and choose what to keep, move or delete.</p>
+      </div>
+    </section>
+
+    <section class="showcase reverse" id="pictures">
+      <div>
+        <h2>Inside the Pictures folder</h2>
+        <p>Double-click <strong>Pictures</strong> to see its five folders. The photos from one trip to Iceland take up <strong>12.4 GB</strong>, more than Family and Film scans combined.</p>
+        <p>Select <strong>Iceland</strong> to see its three largest photos. Footprint keeps the scan in memory, so you can open folders and go back without waiting for another scan.</p>
+        <a href="documentation.html#map">How to read the map</a>
+      </div>
+      <figure>
+        <a href="../assets/pictures.png">
+          <img src="../assets/pictures.png" width="1340" height="830" loading="lazy"
+               alt="Space view inside Pictures. Iceland is the largest of five folders, with 284 files. Open the full screenshot.">
+        </a>
+        <figcaption>The largest photo in Iceland, <code>Iceland 282.jpg</code>, uses 79.9 MB on disk.</figcaption>
+      </figure>
+    </section>
+
+    <section class="showcase" id="time">
+      <div>
+        <h2>When did it last change?</h2>
+        <p>Switch to <strong>Time</strong>. The tiles stay in place and their colors show when each folder was last modified.</p>
+        <p>In Pictures, <strong>Film scans</strong> stands out in red. It holds <strong>3.7 GB</strong> of TIFF files. Select it to see the folder’s last modification date, 11 December 2020.</p>
+        <a href="documentation.html#time">Understanding modification dates</a>
+      </div>
+      <figure>
+        <a href="../assets/film-scans.png">
+          <img src="../assets/film-scans.png" width="1340" height="830" loading="lazy"
+               alt="Time view of Pictures with Film scans selected. The folder contains 214 files and was last modified on 11 December 2020. Open the full screenshot.">
+        </a>
+        <figcaption>Iceland changed three days before the sample scan. Film scans last changed more than five years earlier.</figcaption>
+      </figure>
+    </section>
+
+    <section class="showcase reverse" id="videos">
+      <div>
+        <h2>Where are the largest videos?</h2>
+        <p>In <strong>Space</strong>, choose <strong>Video</strong> in the sidebar. The four largest videos are in <strong>Road trips</strong>. Switch to <strong>Time</strong> to see the oldest videos first.</p>
+        <p>Choose <strong>Containing folder</strong> to see a video alongside the rest of the trip. With your own files, you can copy the path or reveal the file in your file manager.</p>
+        <a href="documentation.html#search">Search and filter your files</a>
+      </div>
+      <figure>
+        <a href="../assets/file-types.png">
+          <img src="../assets/file-types.png" width="1340" height="830" loading="lazy"
+               alt="Footprint lists the 48 videos in the sample scan with Road trips 8.mov selected. Open the full screenshot.">
+        </a>
+        <figcaption>The videos use 21.8 GB in total. <code>Road trips 8.mov</code> alone accounts for 1.3 GB.</figcaption>
+      </figure>
+    </section>
+
+    <section id="downloads">
+      <h2>Download Footprint</h2>
+      <!-- downloads -->
+      <p>The first desktop release is in development. You can <a href="install.html#downloads">try Footprint from source</a> while you wait for packaged downloads on <a href="https://github.com/absketches/footprint/releases">GitHub Releases</a>.</p>
+      <div class="platforms">
+        <section id="macos">
+          <h3>macOS</h3>
+          <p>TAR.GZ for Apple silicon and Intel Macs</p>
+        </section>
+        <section id="windows">
+          <h3>Windows</h3>
+          <p>ZIP for x64 and ARM64 PCs</p>
+        </section>
+        <section id="linux">
+          <h3>Linux</h3>
+          <p>Portable TAR.GZ for x64 and ARM64</p>
+        </section>
+      </div>
+      <!-- /downloads -->
+      <p><a href="install.html#installation">Installation instructions</a></p>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <span>Footprint</span>
+      <a href="https://github.com/absketches/footprint/blob/main/LICENSE">Apache 2.0</a>
+      <a href="https://github.com/absketches/footprint">Source</a>
+      <a href="https://github.com/absketches/footprint/issues">Support</a>
+    </div>
+  </footer>
+</body>
+</html>

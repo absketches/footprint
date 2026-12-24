@@ -1,0 +1,90 @@
+name: Download site
+
+# Before the first deployment, set Settings → Pages → Source to GitHub Actions.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_commit:
+        type: string
+        required: true
+      release_tag:
+        type: string
+        required: true
+
+concurrency:
+  group: footprint-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release_tag: ${{ steps.site.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.release_commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Build the download site
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ -z "$RELEASE_TAG" ]]; then
+            stable=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 \
+              --json tagName --jq '.[0].tagName // empty')
+            if [[ -n "$stable" ]]; then
+              # Use the release marked Latest for manual deployments.
+              RELEASE_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            fi
+          fi
+          java scripts/BuildSite.java "$RELEASE_TAG"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: target/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # A retry of just this job reuses the previously built Pages artifact.
+      - name: Skip superseded deployments
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_TAG: ${{ needs.build.outputs.release_tag }}
+        run: |
+          if [[ -n "$SITE_TAG" ]]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          else
+            # The source-only site is current only until the first stable release.
+            latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+              --limit 1 --json tagName --jq '.[0].tagName // empty')
+          fi
+          if [[ "$SITE_TAG" == "$latest" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping superseded site. The latest release has changed."
+          fi
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
+        if: steps.current.outputs.deploy == 'true'

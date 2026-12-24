@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070c17">
+  <meta name="description" content="Explore disk usage by folder, file type and modification date. Footprint is a free, read-only desktop app for macOS, Windows and Linux.">
+  <title>Documentation | Footprint</title>
+  <link rel="icon" href="../footprint-desktop/src/main/packaging/Footprint.png">
+  <link rel="stylesheet" href="footprint.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="container">
+      <a class="brand" href="index.html"><img src="../footprint-desktop/src/main/packaging/Footprint.png" width="36" height="36" alt="">Footprint</a>
+      <nav aria-label="Main">
+        <a href="index.html">Overview</a>
+        <a href="documentation.html" aria-current="page">Docs</a>
+        <a href="install.html">Download</a>
+        <a href="https://github.com/absketches/footprint">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <nav aria-label="Downloads by platform" class="systems">
+        <a href="install.html#macos" aria-label="Get Footprint for macOS" title="macOS"><img src="icons/macos.svg" alt=""></a>
+        <a href="install.html#windows" aria-label="Get Footprint for Windows" title="Windows"><img src="icons/windows.svg" alt=""></a>
+        <a href="install.html#linux" aria-label="Get Footprint for Linux" title="Linux"><img src="icons/linux.svg" alt=""></a>
+      </nav>
+    </div>
+  </header>
+  <main class="container" id="content">
+    <section class="page-heading">
+      <h1>Footprint documentation</h1>
+      <p class="lead">Start with a local folder or try the built-in demo. If you need the desktop app, <a href="install.html">get Footprint for your system</a>.</p>
+      <nav class="topics" aria-label="On this page">
+        <a href="#map">Explore the map</a>
+        <a href="#time">Read dates</a>
+        <a href="#search">Search and filter</a>
+        <a href="#files">Copy and reveal</a>
+        <a href="#faq">Frequently asked questions</a>
+      </nav>
+    </section>
+
+    <section class="guide" id="map">
+      <h2 id="scan">Explore the map</h2>
+      <ol>
+        <li>Drop a local folder into the window or select <strong>Choose folder</strong>. To follow the <a href="index.html#preview">15-second walkthrough</a> with sample data, select <strong>Explore demo</strong> instead.</li>
+        <li>In <strong>Space</strong>, each tile’s area represents its size on disk. Click a tile to see its size, modification date and largest items in <strong>Details</strong>.</li>
+        <li>Double-click a folder to look inside. Scroll to zoom and drag to pan. Use the up arrow or <kbd>Esc</kbd> to go back one level.</li>
+        <li>Choose <strong>Other items</strong> or the list button to see smaller files. In the list, use the arrow keys to select a row and <kbd>Enter</kbd> to open a folder.</li>
+      </ol>
+      <p>Footprint keeps the folder tree in memory. You can move between folders without scanning again.</p>
+      <p>When scanning your own files, pick a folder inside a local drive. Drive roots, network shares and linked folders are unsupported.</p>
+    </section>
+
+    <section class="guide" id="time">
+      <h2>Read modification dates</h2>
+      <p>Switch to <strong>Time</strong> to color the same tiles by age. The legend shows how much time passed between each item’s last modification and the scan. Future and missing dates appear as unknown.</p>
+      <p>A folder has its own modification date. A file inside it can be newer. Open the folder to check individual files, or hover over a tile to see its date.</p>
+    </section>
+
+    <section class="guide" id="search">
+      <h2>Search and filter</h2>
+      <p>Press <kbd>⌘F</kbd> on macOS or <kbd>Ctrl+F</kbd> on Windows and Linux. Search covers names and relative paths across the whole scan. For example, <code>STRASSE</code> matches a folder called <code>Straße</code> and the files inside it.</p>
+      <p>Choose a file type in the sidebar. <strong>Space</strong> lists the largest files first. <strong>Time</strong> lists the oldest modification dates first. Switching tabs keeps the same file selected, even if it moves down the list.</p>
+      <p>Use the filter button next to the search field to narrow the results by size or age. Press <kbd>Esc</kbd> to clear the search and filters.</p>
+      <p>Choose a file under <strong>Largest items</strong> in Details to select it in the current list. If the file isn’t in the list or you’re using the map, Footprint clears the search and filters and selects the file in its containing folder.</p>
+      <p>To see a result alongside its neighbors, select the file and choose <strong>Containing folder</strong>. Footprint opens the folder in list view and scrolls to the selected file.</p>
+    </section>
+
+    <section class="guide" id="files">
+      <h2>Copy a path or reveal a file</h2>
+      <p>Right-click a file or folder to act on that item. <strong>Show in Finder</strong> on macOS and <strong>Show in Explorer</strong> on Windows select it in your file manager. On Linux, <strong>Show in folder</strong> opens the parent directory.</p>
+      <ul>
+        <li><strong>Copy full path</strong> uses <kbd>⌘C</kbd> on macOS or <kbd>Ctrl+C</kbd> on Windows and Linux.</li>
+        <li><strong>Copy name</strong> includes the extension. Add <kbd>Shift</kbd> to the shortcut.</li>
+      </ul>
+      <p>In the scrolling <strong>Folders</strong> list, use the arrow keys to highlight a folder. The copy shortcuts use that folder while the list has focus. Elsewhere they use the selection in <strong>Details</strong>. In the demo you can only copy names.</p>
+      <p id="rescan">After moving or deleting files in your file manager, choose <strong>Rescan</strong>. Footprint refreshes the original folder, keeps your tab and filters, and clears the selection. Until then, the map and copied paths reflect the previous scan.</p>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently asked questions</h2>
+      <details>
+        <summary>Does Footprint upload or change my files?</summary>
+        <p>No. Footprint reads file metadata locally and keeps the scan in memory. Returning home with the Footprint logo or quitting clears the scan. Footprint saves no scan history.</p>
+      </details>
+      <details id="sizes">
+        <summary>Why does the folder total differ from my disk usage?</summary>
+        <p>The volume figure covers the whole drive. The map adds up the space the filesystem allocates to regular files inside the folder you chose. A sparse disk image can occupy much less space than its apparent file size.</p>
+        <p>Only positive, measured allocations appear in the map, list and file count. Footprint counts hard links once, at the first measured path in name order. Clones and filesystem snapshots can share blocks too, so deleting a file may free less than the displayed amount.</p>
+      </details>
+      <details id="coverage">
+        <summary>What does a partial scan mean?</summary>
+        <p>Open <strong>Partial scan</strong> in the header to see skipped paths and missing allocation readings. If one file uses 6 GB and a second has an unknown allocation, the measured total is 6 GB and marked partial. If neither can be measured, the total is unknown.</p>
+        <p><strong>Excluded</strong> lists symbolic links and special files. Footprint skips them intentionally. Their presence alone leaves a scan complete.</p>
+      </details>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <span>Footprint</span>
+      <a href="https://github.com/absketches/footprint/blob/main/LICENSE">Apache 2.0</a>
+      <a href="https://github.com/absketches/footprint">Source</a>
+      <a href="https://github.com/absketches/footprint/issues">Support</a>
+    </div>
+  </footer>
+</body>
+</html>
